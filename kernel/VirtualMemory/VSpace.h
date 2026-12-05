@@ -63,10 +63,6 @@ bool VSpaceDispose( VSpace* self );
 
 VInclude* VSpaceInclude( VSpace* self, usize addr );
 
-// void VSpaceTransfer( VSpace* self, Core* core );
-
-void VSpaceEnter( VSpace* self, ContextID pcid, bool flush );
-
 u64 VSpaceID( VSpace* self );
 
 bool VIncludeUpgrade( VInclude* self, char* mode );

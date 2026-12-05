@@ -15,12 +15,12 @@ static inline PageWalker MyWalker( VSpace* self, bool shallMap ) {
 
 
 static inline usize SelectAlign( usize pBase, usize vBase, usize length ) {
-    usize aligns[] = {PAGE, HUGEPAGE, GIGAPAGE};
+    usize aligns[] = MMU_PAGE_HIERARCHY;
     usize align    = (pBase | vBase);
+	usize i 	   = 1;
 
-	usize i = 1;
     for( ; i < countof(aligns); i++ )
-        if( align % aligns[i] != 0 || length < aligns[i] ) break;
+        if( !Aligned(align, aligns[i]) || length < aligns[i] ) break;
 
     return aligns[i - 1];
 }
@@ -29,22 +29,23 @@ static inline usize SelectAlign( usize pBase, usize vBase, usize length ) {
 bool VirtualMap( VSpace* self, Memory phys, Memory virt, char* mode, bool huge ) {
 	if( !MemoryValid(phys) ) return false;
 	if( !MemoryValid(virt) ) virt = phys;
-	
-    PageWalker walk = MyWalker(self, true);
 
-    usize vBase = virt.Base, pBase = phys.Base;
-	usize vEnd  = vBase + min(MemorySize(phys), MemorySize(virt));
-	while( vBase < vEnd ) {
-		usize align = huge ? SelectAlign(pBase, vBase, vEnd - vBase) : PAGE;
-		PTE*  entry = WalkerEntry(&walk, vBase, align);
+	usize size  	= min(MemorySize(phys), MemorySize(virt));
+	usize off   	= 0;
+	PageWalker walk = MyWalker(self, true);
 
+	while( off < size ) {
+		usize pCur = phys.Base + off;
+		usize vCur = virt.Base + off;
+
+		usize align = huge ? SelectAlign(pCur, vCur, size - off) : PAGE;
+		PTE*  entry = WalkerEntry(&walk, vCur, align);
 		if( entry == NULL ) return false;
 
-		WalkerSetEntry(&walk, (void*)pBase, mode);
+		WalkerSetEntry(&walk, (void*)pCur, mode);
 		if( align > PAGE ) WalkerSetHuge(&walk);
 
-		vBase += align;
-		pBase += align;
+		off += align;
 	}
 
     return true;
@@ -218,21 +219,6 @@ VInclude* VSpaceInclude( VSpace* self, usize addr ) {
     return SearchRBTree(self->Includes, addr);
 }
 
-/* 
-void VSpaceTransfer( VSpace* self, VTree* newOwner ) {
-	FromVTree(self->Tree, self);
-
-	SetSpaceVMACore(self->Allocator, core);
-	
-	VInclude* cur = NULL;
-	while( (cur = RBTreeNext(self->Includes, cur)) != NULL )
-		if( VRegionOwner(cur->Region) == self ) VRegionTransfer(cur->Region, newOwner->Caches);
-
-	compiler_barrier;
-	architecture_barrier;
-	ToVTree(CoreVTree(core), self);
-}
- */
 
 void VSpaceEnter( VSpace* self, ContextID pcid, bool flush ) {
 	if( self->Invalid ) flush = true;
