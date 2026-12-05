@@ -184,16 +184,13 @@ static inline void LoadContext( void* ctx, ContextID id, bool flush ) {
 	u64 cr3 = id | (u64)ctx;
 	if( !flush ) cr3 |= (1ULL << 63); // NO_FLUSH
 	
-    IRQOff();
-
-	__asm__ __volatile__ (
-		"mov %0, %%cr3;"
+    __asm__ __volatile__ (
+		"movq %0, %%cr3;"
 		:
-		: "r"(cr3)
+		: "a"(cr3)
 		: "memory"
 	);
 
-    IRQOn();
 }
 
 
