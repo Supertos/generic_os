@@ -22,6 +22,7 @@ static inline RootTable* RootTableNew( usize* descSize ) {
 	};
 
 	status = BS->GetMemoryMap( &mapSize, (void*)self->MemoryMap, NULL, descSize, NULL );
+	self->MemMapCount = (mapSize / *descSize);
 	if( status != EFI_SUCCESS ) {
 		FreeBytes(root);
 		return false;
@@ -55,7 +56,7 @@ bool RecoverMemoryMap( RootTable* root, usize descSize ) {
 			u64    type  = (MemoryAvailable(cur.Type) ? MEMMAP_AVALIABLE : 0) |
 						   (((u64)cur.VirtualStart == (u64)root) ? MEMMAP_ROOTTABLE : 0);
 
-			new = (MemoryEntry){ range, type };	
+			new = (MemoryEntry){ range, type };
 		}
 
 		root->MemoryMap[i] = new;
@@ -129,7 +130,6 @@ __attribute__((noinline)) void SwitchStackAndJump(KernelEntry entry, void* arg, 
 int main() {
 	asm volatile("andq $-16, %%rsp" : : : ); 
 	Memory image = DownloadFileToMemory( L"\\ELF\\CORE\\KERNEL.ELF" );
-	printf("%x\n", ELFValid);
 	if( !MemoryValid(image) || !ELFValid((ELF*)image.Base) ) return 1;
 	ELFInfo info = RetrieveELFInfo((ELF*)image.Base);
 
@@ -156,6 +156,8 @@ int main() {
 	usize memDescSize = 0;
 	RootTable* root = RootTableNew(&memDescSize);
 	root->KernelSymbols = (ExternalSymbol*)exportTable.Base;
+	root->ELFLoadedRange = target;
+	root->StackRange = stack;
 
 	if( !RecoverVideoMode(root) || !RecoverACPITable(root) || !RecoverMemoryMap(root, memDescSize) )
 		return 1;
