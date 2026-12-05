@@ -46,10 +46,6 @@ bool ELFValid( may_alias ELF* self ) {
 
 #define SHN_UNDEF		   0
 
-#define ELF32_ST_BIND(i) ((i)>>4)
-#define ELF32_ST_TYPE(i) ((i)&0xf)
-
-
 static inline void ProcessDynamic( const ELFProgram* self, const ELF* elf, ELFInfo* info ) {
 	char* 		 base    = (char*)elf;
 	ELFDynEntry* entries = (ELFDynEntry*)( base + self->DataOffset );
