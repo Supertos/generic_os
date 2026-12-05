@@ -73,3 +73,5 @@ LocalVMA* LocalVMANew( void* begin, Caches* caches, GlobalVMA* gvma );
 Memory FromMemory( usize size );
 
 void ToMemory( Memory in );
+
+void VSpaceEnter( VSpace* self, ContextID pcid, bool flush );

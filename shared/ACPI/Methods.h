@@ -37,8 +37,7 @@ static inline void* NextACPIEntry( ACPIHeader* head, usize headSize, void* base,
     do {
         usize size = ((usize)cur == (usize)head) ? headSize : cur->Size;
         cur = (ACPIEntry*)( (usize)cur + size );
-
-        if( ValidType(type, cur) && (!pred || pred(cur, arg)) ) return cur;
+        if( ValidType(type, cur) && (pred == NULL || pred(cur, arg)) ) return cur;
     }while( (usize)cur < (usize)head + head->Length );
     
     return NULL;
@@ -47,7 +46,7 @@ static inline void* NextACPIEntry( ACPIHeader* head, usize headSize, void* base,
 static inline usize ACPIEntryCount( ACPIHeader* head, usize headSize, u8 type, Predicat pred, void* arg ) {
     usize out = 0;
     ACPIEntry* temp = NULL;
-    while( (temp = NextACPIEntry(head, headSize, temp, type, pred, arg)) != NULL ) 
+    while( (temp = NextACPIEntry(head, headSize, temp, type, pred, arg)) != NULL )
         out++;
         
     return out;

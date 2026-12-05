@@ -124,8 +124,9 @@ static inline U64Frame* UpdateSizeList( Frames* self, U64Frame* oldPtr, Memory n
         *oldPtr = Pack(new);
         return oldPtr;
     }
-    
+
     FromSizeList(self, oldID, oldPtr);
+
     if( remove ) {
         FromAddrTree(self, Meta(old));
         return NULL;
@@ -148,14 +149,14 @@ static inline Memory ShrinkTopNode( Frames* self, usize major, usize minor, usiz
     if( cur == NULL ) return MemoryInvalid;
     U64Frame* frame    = U64CacheTop(&cur->Cache);
     Memory    mem      = Unpack(*frame);
-
+    
     if( request > MemorySize(mem) ) return MemoryInvalid;
     usize     maxDrain = mem.End - max(mem.Base, AlignDown(mem.End - 1, HUGEPAGE));
     usize     drain    = min(maxDrain, request);
     
     Memory    out = MemoryDrain(&mem, drain);
     self->Bytes  -= drain;
-
+    
     UpdateSizeList(self, frame, mem);
     return out;
 }
@@ -254,7 +255,6 @@ static usize minors[SIZE_LISTS] = {
 Memory FromFrames( void* obj, u64 request, unused usize align ) {
     if( request == 0 || request > HUGEPAGE ) return MemoryInvalid;
     request = AlignUp(request, PAGE);
-
     Frames* self = (Frames*)obj;
     
     {
@@ -262,7 +262,7 @@ Memory FromFrames( void* obj, u64 request, unused usize align ) {
 
         if( request == HUGEPAGE ) 
             return ShrinkTopNode( self, 0, SIZE_HUGE_LIST, request );
-        
+            
         usize baseMajor = MajorBySize(request);
         for( usize i = 0; i < SIZE_CONV_LISTS; i++ ) {
             usize major = (majors[i] == 0) ? 0 : baseMajor + majors[i] - 1;

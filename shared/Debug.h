@@ -262,8 +262,17 @@ static inline void kprintf(const char *format, ...) {
                     uart_send_byte((u8)c);
                     break;
                 }
+                case 'p':{
+                    u64 val = va_arg(args, u64);
+                    if( val == (u64)NULL )
+                        print_string("NULL");
+                    else{
+                        print_string("0x");
+                        print_u64_value((u64)val, 16);
+                    }
+                    break;
+                }
                 case 'd':
-                case 'p':
                 case 'i': {
                     u64 val = va_arg(args, u64);
                     if( val == (u64)NULL )
