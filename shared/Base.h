@@ -8,7 +8,7 @@
     #define min(x, y)                    ({ typeof(x) _x = x; typeof(y) _y = y; _x < _y ? _x : _y; })
     #define max(x, y)                    ({ typeof(x) _x = x; typeof(y) _y = y; _x > _y ? _x : _y; })
 #else
-    #include <uefi.h>
+    #define NULL (void*)(0)
 #endif
 
 #define tail                         [[gnu::musttail]]
@@ -96,7 +96,11 @@ static inline bool MemoryEqual( Memory a, Memory b ) {
 }
 
 static inline bool MemoryContains( Memory self, usize ptr ) {
-    return ptr >= self.Base && ptr <= self.End;
+    return ptr >= self.Base && ptr < self.End;
+}
+
+static inline Memory MemoryConverge( Memory self, Memory target ) {
+    return (Memory){ min(self.Base, target.Base), max(self.End, target.End) };
 }
 
 static inline bool MemoryValid( Memory self ) {
@@ -185,9 +189,11 @@ static inline usize StringCopy( char* from, char* to ) {
     #define PAGE_BITS  12
     #define HUGE_BITS  21
 	
-	#define VIRT_BITS  57
+	#define VIRT_BITS  48
 	#define PHYS_BITS  52
 	#define PCID_BITS  12
+
+    #define MMU_PAGE_HIERARCHY {PAGE, HUGEPAGE, GIGAPAGE}
     
 	#define architecture_barrier ;
 
