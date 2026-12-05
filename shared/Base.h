@@ -8,7 +8,9 @@
     #define min(x, y)                    ({ typeof(x) _x = x; typeof(y) _y = y; _x < _y ? _x : _y; })
     #define max(x, y)                    ({ typeof(x) _x = x; typeof(y) _y = y; _x > _y ? _x : _y; })
 #else
-    #define NULL (void*)(0)
+    #ifndef NULL
+        #define NULL (void*)(0)
+    #endif
 #endif
 
 #define tail                         [[gnu::musttail]]

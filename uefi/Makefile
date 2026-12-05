@@ -113,7 +113,6 @@ $(OUTDIR)/lib/%.S.o: %.S | $(OUTDIR)/lib
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 $(OUTDIR)/libuefi.a: $(LIB_OBJS) | $(OUTDIR)
-	#rm -f $@
 	@$(AR) rcs $@ $^
 
 # CRT
@@ -150,6 +149,6 @@ $(EFI_FILE): $(SO_FILE)
 # Cleanup
 
 clean:
-	#rm -rf $(OUTDIR)
+	rm -rf $(OUTDIR)
 
 distclean: clean
