@@ -26,16 +26,19 @@ files: kernel loader
 
 
 SHR_SRCS := $(shell find $(SHRDIR) -name "*.c")
-SHR_OBJS := $(patsubst $(SHRDIR)/%.c, $(OUTDIR)/%.o, $(SHR_SRCS))
+SHR_OBJS := $(patsubst $(SHRDIR)/%.c, $(OUTDIR)/libshared/%.o, $(SHR_SRCS))
+SHR_OBJS_UEFI := $(patsubst $(SHRDIR)/%.c, $(OUTDIR)/libshared-uefi/%.o, $(SHR_SRCS))
 
 
 # === build === #
 $(OUTDIR):
 	@mkdir -p $(OUTDIR)
+	@mkdir -p $(OUTDIR)/libshared
+	@mkdir -p $(OUTDIR)/libshared-uefi
 
 
 # === libshared.a === #
-$(OUTDIR)/%.o: $(SHRDIR)/%.c | $(OUTDIR)
+$(OUTDIR)/libshared/%.o: $(SHRDIR)/%.c | $(OUTDIR)
 	@mkdir $(dir $@) -p
 	@$(CC) $(CFLAGS) $(WFLAGS) -I$(SHRDIR) -c $< -o $@
 	@echo "    CC $@"
