@@ -23,15 +23,16 @@ Core* CoreNew( void* base, usize physMemory, Domain* domain, RootTable* root, Co
 		goto fail;
 	
 	VSpace* kernelSpace = VSpaceNew(&self->Spaces);
-	
 	if( kernelSpace == NULL ) goto fail;
 	
 	MemoryEntry* map = root->MemoryMap;
 	for( usize i = 0; i < root->MemMapCount; i++ ) {
 		MemoryEntry entr = map[i];
+	
 		VirtualMap(kernelSpace, entr.Range, MemoryInvalid, "RWK", ALLOW_HUGE);
 	}
 
+	VirtualUnmap(kernelSpace, root->ELFLoadedRange);
 	VirtualMap(kernelSpace, root->ELFLoadedRange, MemoryInvalid, "RXK", DISALLOW_HUGE);
 
 	VSpaceInvalidate(kernelSpace);
@@ -57,7 +58,7 @@ VTree* CoreVTree( Core* self ) {
 
 void ClaimCore( Core* self ) {
 	self->Self = self;
-	SetStorage(false, (void*)&self->Self);
+	SetStorage(true, (void*)&self->Self);
 }
 
 Memory FromMemory( usize size ) {

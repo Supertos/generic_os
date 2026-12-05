@@ -28,6 +28,7 @@ struct RootTable {
 	may_alias MemoryEntry* MemoryMap;
 	VideoInfo Video;
 	Memory ELFLoadedRange;
+	Memory StackRange;
 	ExternalSymbol* KernelSymbols;
 };
 

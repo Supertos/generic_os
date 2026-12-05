@@ -64,7 +64,7 @@ Domain* DomainNew( RootTable* root, MachineInfo* info, InterDomainData** shared,
 	*out = (Domain) {
 		.Info  	   = domain,
 		.LinkCount = domains,
-		.CoreCount = 0,
+		.CoreCount = 0, // Split into total cores, resided cores.
 		.Cores	   = (Core*)FromBump( &bump, sizeof(Core) * cores, CACHELINE ).Base,
 		.Links	   = (Domain**)FromBump( &bump, sizeof(Domain*) * domains, CACHELINE ).Base
 	};
@@ -125,6 +125,7 @@ Core* ResideCore( RootTable* root, MachineInfo* info, Domain** domains, usize ph
 	if( !CoreValid(core) ) return NULL;
 	
 	Domain* domain = domains[core.Domain];
+	
 	return CoreNew( &domain->Cores[domain->CoreCount++], physMemory, domain, root, core.ID );
 }
 
