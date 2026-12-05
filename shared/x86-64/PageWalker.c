@@ -23,8 +23,8 @@ struct __attribute__((__may_alias__)) PTE{
     u64 Global : 1;
     u64 __Reserved1 : 3;
 
-    u64 PAddr: PTE_PHYS;
-    u64 __Available : 12;
+    u64 PAddr : PTE_PHYS;
+    u64 __Available : 11;
 
     u64 DisableExecution : 1;
 } ;
@@ -36,26 +36,21 @@ void* PTEAddr( PTE* entry ) {
 }
 
 
+//TODO: Fix NX bit not setting up
 static inline PTE* SetPTE( PTE* pte, void* addr, char* mode ) {
-    *pte = (PTE) { .__Available = pte->__Available, .User = 1, .DisableExecution = 1, .PAddr = ((u64)addr >> PAGE_EXP) };
-	
+	PTE out = (PTE) { .__Available = pte->__Available, .User = 1, .DisableExecution = 0, .PAddr = ((u64)addr >> PAGE_EXP) };
+
     for( u64 i = 0; mode && mode[i]; i++ ) {
-		switch( mode[i] ) {
-			case 'R': pte->Present = 1; break;
-			case 'W': pte->Writable = 1; break;
-			case 'X': pte->DisableExecution = 0; break;
-
-			case 'N': pte->CacheDisable = 1; break; // Non-cacheable
-			case 'S': pte->WriteThrough = 1; break; // Shared
-
-			case 'G': pte->Global = 1; break;
-			case 'K': pte->User = 0; break; // Kernel
-
-			case 'H': pte->Huge = 1; break;
-
-			default: break;
-		}
+		if( mode[i] == 'R' ) out.Present = 1;
+		if( mode[i] == 'W' ) out.Writable = 1;
+		if( mode[i] == 'X' ) out.DisableExecution = 0;
+		if( mode[i] == 'N' ) out.CacheDisable = 1;
+		if( mode[i] == 'S' ) out.WriteThrough = 1;
+		if( mode[i] == 'G' ) out.Global = 1;
+		if( mode[i] == 'K' ) out.User = 0;
+		if( mode[i] == 'H' ) out.Huge = 1;
     }
+    *pte = out;
 
     return pte;
 }
@@ -121,8 +116,7 @@ static inline VMLevel* WalkerDescend( PageWalker* self, u8 id ) {
 		.ID = -1,
 		.Base = newBase
 	};
-	
-	return CurLevel(self);
+	return CurLevel(self); 
 }
 
 
@@ -149,6 +143,7 @@ PTE* WalkerNext( PageWalker* self ) {
 		top = WalkerDescend(self, top->ID + 1);
 	
 	top->ID++;
+	//kprintf("Moved to %p\n", WalkerCurAddress(self));
 	return top->Entry ? &top->Entry[top->ID] : NULL;
 }
 
@@ -157,11 +152,17 @@ PTE* WalkerSetEntry( PageWalker* self, void* addr, char* mode ) {
 	VMLevel* top = CurLevel(self);
 	PTE* pte = &top->Entry[top->ID];
     bool changed = (PTEAddr(pte) != NULL) != (addr != NULL);
+	//kprintf("PTE at %p (level: %d) (oldAddr: %p) (newAddr: %p) (vAddr: %p) set to %s\n", pte, self->Level, PTEAddr(pte), addr, WalkerCurAddress(self), mode);
     SetPTE( pte, addr, mode );
-    if( !changed ) return pte;
 
-    u16 counter = AddToCounter(pte, addr ? 1 : -1);
-    if( counter > 0 || !WalkerCanAscend(self) || self->Source.To == NULL ) return pte;
+    if( !changed ) return pte;
+	// kprintf("Counter changed.\n");
+
+    //kprintf("\tOld Sentinel Entry val: %u\n", *(u64*)top->Entry);
+    u16 counter = AddToCounter(pte, (addr != NULL) ? 1 : -1);
+    //kprintf("\tNew counter value: %d | Sentinel Entry val: %u\n", counter, *(u64*)top->Entry);
+	if( counter > 0 || !WalkerCanAscend(self) || self->Source.To == NULL ) return pte;
+	
 	
 	To( self->Source, MemoryNew(AlignDown((usize)pte, PT_ALIGN), PAGE) );
     WalkerAscend(self);
@@ -175,6 +176,7 @@ void WalkerSetHuge( PageWalker* self ) {
 
 
 PTE* WalkerEntry( PageWalker* self, usize vAddr, u64 align ) {
+	//kprintf("Querying %p\n", vAddr);
     u64 level, id;
 	switch( align ) {
 		case HUGEPAGE: level = 1; break;
@@ -186,7 +188,10 @@ PTE* WalkerEntry( PageWalker* self, usize vAddr, u64 align ) {
 	do {
 		id = vAddr / WalkerStep(self);
 		vAddr %= WalkerStep(self);
+
+		// kprintf("\t\tlvl %d, step: %d, (%u) id %d, ptr: %p\n", self->Level, WalkerStep(self), vAddr, id, PTEAddr(&CurLevel(self)->Entry[id]));
 	} while( level < self->Level && WalkerDescend(self, id) );
+	CurLevel(self)->ID = id;
 	return &CurLevel(self)->Entry[id];
 }
 
