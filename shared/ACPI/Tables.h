@@ -12,7 +12,7 @@
 #define SLIT_SELF 10
 #define SLIT_UNREACHABLE 255
 
-#define SRAT_CPU 0x2
+#define SRAT_CPU 0x0
 #define SRAT_MEM 0x1
 
 #define SRAT_ACTIVE 0x1
@@ -60,12 +60,12 @@ typedef struct {
 typedef struct {
     u8 Type;
     u8 Length;
-    u8 __Reserved1[2];
-    u32 Domain;
-    u32 ID;
+    u8 LowDomain;
+    u8 ID;
     u32 Flags;
+    u8 SAPIC;
+    u8 HighDomain[3];
     u32 _CDM;
-    u8 __Reserved2[4];
 } packed may_alias CPUAffinity;
 
 typedef struct SRAT {
