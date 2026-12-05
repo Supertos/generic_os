@@ -7,7 +7,7 @@
 #define DUMMY_DOMAIN(cpus) (DomainInfo){ .CoreCount = cpus, .Flags = VALID, .Range = (Memory){ 0, ~0ULL }, .AvgLatency = SLIT_SELF }
 
 #define SRATActive(self) (self->Flags & SRAT_ACTIVE)
-#define CPUDomain(self)  (self->LowDomain | (self->HighDomain[0] << 8) | (self->HighDomain[0] << 16) | (self->HighDomain[0] << 24))
+#define CPUDomain(self)  (self->LowDomain | (self->HighDomain[0] << 8) | (self->HighDomain[1] << 16) | (self->HighDomain[2] << 24))
 
 
 bool CoreByID( void* self, void* id ) {
@@ -73,7 +73,7 @@ DomainID DomainCount( MachineInfo* self ) {
 		do {
 			cur = NextACPIEntry( srat, sizeof(SRAT), cur, SRAT_MEM, NULL, NULL );
 			if( cur == NULL || !SRATActive(cur) ) continue;
-			self->Domains = max(self->Domains, cur->ID + 1);
+			self->Domains = max(self->Domains, cur->ID + 1); // ACPI Spec; SLIT definition implies ProximityDomain numeration is dense.
 		} while( cur != NULL );
 	}
 

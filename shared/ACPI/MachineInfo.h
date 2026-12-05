@@ -42,7 +42,7 @@ DomainID DomainCount( MachineInfo* self );
 
 CoreID CoreCount( MachineInfo* self );
 
-void DomainLatency( MachineInfo* self, DomainInfo info, u8 out[] );
+void LatencyOfDomain( MachineInfo* self, DomainInfo info, u8 out[] );
 
 DomainInfo NextDomainInfo( MachineInfo* self );
 
