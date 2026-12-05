@@ -6,6 +6,11 @@
 #include "Base.h"
 #include "BootInfo.h"
 
+#define VALID 1
+
+#define CoreValid(self) (self.Flags & VALID)
+#define DomainValid(self) (self.Flags & VALID)
+
 typedef u8 DomainLatency;
 
 typedef struct {
@@ -37,7 +42,7 @@ DomainID DomainCount( MachineInfo* self );
 
 CoreID CoreCount( MachineInfo* self );
 
-void LatencyOfDomain( MachineInfo* self, DomainInfo info, u8 out[] );
+void DomainLatency( MachineInfo* self, DomainInfo info, u8 out[] );
 
 DomainInfo NextDomainInfo( MachineInfo* self );
 
@@ -47,14 +52,10 @@ MachineInfo MachineInfoNew( RootTable* root );
 
 bool ReachableLatency( u8 latency );
 
-bool DomainValid( DomainInfo self );
-
-bool CoreValid( CoreInfo self );
-
 DomainID MedianDomain( MachineInfo* self );
 
-bool CoreOwnedBy( void* self, void* id );
+bool DomainCore( void* self, void* id );
 
-bool CoreWithID( void* obj, void* id );
+bool CoreByID( void* obj, void* id );
 
-bool DomainWithID( void* obj, void* id );
+bool DomainByID( void* obj, void* id );

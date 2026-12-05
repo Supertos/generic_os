@@ -3,34 +3,43 @@
 #include "Methods.h"
 #include "Tables.h"
 
-#define VALID 1
+
 #define DUMMY_DOMAIN(cpus) (DomainInfo){ .CoreCount = cpus, .Flags = VALID, .Range = (Memory){ 0, ~0ULL }, .AvgLatency = SLIT_SELF }
 
+#define SRATActive(self) (self->Flags & SRAT_ACTIVE)
+#define CPUDomain(self)  (self->LowDomain | (self->HighDomain[0] << 8) | (self->HighDomain[0] << 16) | (self->HighDomain[0] << 24))
 
-bool DomainValid( DomainInfo self ) {
-	return self.Flags & VALID;
+
+bool CoreByID( void* self, void* id ) {
+	CPUAffinity* aff = (CPUAffinity*)self;
+	return SRATActive(aff) && (aff->ID == *(CoreID*)id);
 }
 
 
-bool CoreValid( CoreInfo self ) {
-	return self.Flags & VALID;
+bool DomainByID( void* self, void* id ) {
+	MemoryAffinity* aff = (MemoryAffinity*)self;
+	return SRATActive(aff) && (aff->ID == *(DomainID*)id);
 }
 
 
-bool CoreWithID( void* obj, void* id ) {
-	if( !(((CPUAffinity*)obj)->Flags & SRAT_ACTIVE) ) return false;
-	return id == NULL || ((CPUAffinity*)obj)->ID == *(CoreID*)id;
+bool DomainCore( void* self, void* id ) {
+	CPUAffinity* aff = (CPUAffinity*)self;
+	return SRATActive(aff) && CPUDomain(aff) == *(DomainID*)id;
 }
 
 
-bool DomainWithID( void* obj, void* id ) {
-	if( !(((MemoryAffinity*)obj)->Flags & SRAT_ACTIVE) ) return false;
-	return id == NULL || ((MemoryAffinity*)obj)->ID == *(DomainID*)id;
+static inline u8* Latency( MachineInfo* self, usize id ) {
+	SLIT* slit = self->SLIT;
+	return &slit->Latency[slit->LocalityCount * id];
 }
 
-
-bool CoreOwnedBy( void* self, void* id ) {
-	return CoreWithID(self, NULL) && ((CPUAffinity*)self)->Domain == *(DomainID*)id;
+static inline u8 AvgLatency( MachineInfo* self, usize id ) {
+	if( self->SLIT == NULL ) return SLIT_SELF;
+	u64 latency = 0;
+	for( DomainID j = 0; j < DomainCount(self); j++ )
+		latency += Latency(self, id)[j];
+	
+	return latency / DomainCount(self);
 }
 
 
@@ -39,19 +48,12 @@ DomainID MedianDomain( MachineInfo* self ) {
 	u64 	 minLatency = ~0ULL;
 	DomainID bestDomain = (DomainID)~0ULL;
 
-	SLIT* slit = self->SLIT;
-	for( DomainID i = 0; i < slit->LocalityCount; i++ ) {
-		u64 avgLatency = 0;
+	for( DomainID i = 0; i < DomainCount(self); i++ ) {
+		u64 avgLatency = AvgLatency(self, i);
 
-		for( DomainID j = 0; i < slit->LocalityCount; j++ )
-			avgLatency += slit->Latency[i * slit->LocalityCount + j];
-
-		avgLatency /= slit->LocalityCount;
-
-		if( avgLatency < minLatency ) {
-			minLatency = avgLatency;
-			bestDomain = i;
-		}
+		if( avgLatency >= minLatency ) continue;
+		minLatency = avgLatency;
+		bestDomain = i;
 	}
 
 	return bestDomain;
@@ -59,17 +61,19 @@ DomainID MedianDomain( MachineInfo* self ) {
 
 
 DomainID DomainCount( MachineInfo* self ) {
-	SRAT* srat = self->SRAT;
 	SLIT* slit = self->SLIT;
-
+	ACPIHeader* srat = self->SRAT;
+	
 	if( srat == NULL ) return 1;
 	if( slit != NULL ) return slit->LocalityCount;
 
+	// Multiple entries may correspond to single ProximityDomain.
 	if( self->Domains == 0 ) {
 		MemoryAffinity* cur = NULL;
 		do {
-			cur = NextACPIEntry( self->SRAT, sizeof(SRAT), cur, SRAT_MEM, DomainWithID, NULL );
-			if( cur != NULL ) self->Domains = max(self->Domains, cur->ID + 1);
+			cur = NextACPIEntry( srat, sizeof(SRAT), cur, SRAT_MEM, NULL, NULL );
+			if( cur == NULL || !SRATActive(cur) ) continue;
+			self->Domains = max(self->Domains, cur->ID + 1);
 		} while( cur != NULL );
 	}
 
@@ -82,23 +86,15 @@ CoreID CoreCount( MachineInfo* self ) {
 	if( srat == NULL ) return 1;
 
 	if( self->Cores == 0 )
-		self->Cores = ACPIEntryCount( self->SRAT, sizeof(SRAT), SRAT_CPU, CoreWithID, NULL );
+		self->Cores = ACPIEntryCount( self->SRAT, sizeof(SRAT), SRAT_CPU, CoreByID, NULL );
 	
 	return self->Cores;
 }
 
 
-static inline u8* Latency( MachineInfo* self, usize id ) {
-	SLIT* slit = self->SLIT;
-	return &slit->Latency[slit->LocalityCount * id];
-}
-
-
-void LatencyOfDomain( MachineInfo* self, DomainInfo info, u8 out[] ) {
-	SLIT* slit = self->SLIT;
-	
+void DomainLatency( MachineInfo* self, DomainInfo info, u8 out[] ) {
 	for( usize i = 0; i < DomainCount(self); i++ )
-		if( slit != NULL )
+		if( self->SLIT != NULL )
 			out[i] = Latency(self, info.ID)[i];
 		else
 			out[i] = (info.ID == i) ? SLIT_SELF : SLIT_SELF * 2;
@@ -107,26 +103,21 @@ void LatencyOfDomain( MachineInfo* self, DomainInfo info, u8 out[] ) {
 
 static inline DomainInfo CollectDomainInfo( MachineInfo* self, u32 id ) {
 	if( id >= DomainCount(self) ) return (DomainInfo){0};
+	if( self->SRAT == NULL ) return DUMMY_DOMAIN( CoreCount(self) );
 
-	SRAT* srat = self->SRAT;
-	if( srat == NULL ) return DUMMY_DOMAIN( CoreCount(self) );
-
-	Memory block = {~0ULL, 0};
-	MemoryAffinity* cur = NULL;
+	ACPIHeader* srat 	  = self->SRAT;
+	Memory 			block = {~0ULL, 0};
+	MemoryAffinity* cur   = NULL;
+	
 	do {
-		cur = NextACPIEntry( (ACPIHeader*)srat, sizeof(SRAT), cur, SRAT_MEM, DomainWithID, &id );
+		cur = NextACPIEntry( srat, sizeof(SRAT), cur, SRAT_MEM, DomainByID, &id );
 		if( cur == NULL ) break;
-		block.Base = min(block.Base, cur->Base);
-		block.End = max(block.End, cur->Base + cur->Size);
+		block = MemoryConverge( block, MemoryNew(cur->Base, cur->Size) );
 	} while( true );
 
-	u16 latency = 0;
-	for( usize i = 0; i < DomainCount(self); ++i )
-		latency += Latency(self, id)[i];
-	
 	return (DomainInfo){
-		.AvgLatency = latency / DomainCount(self),
-		.CoreCount = ACPIEntryCount( (ACPIHeader*)srat, sizeof(SRAT), SRAT_CPU, CoreOwnedBy, &id ),
+		.AvgLatency = AvgLatency(self, id),
+		.CoreCount = ACPIEntryCount( srat, sizeof(SRAT), SRAT_CPU, DomainCore, &id ),
 		.Flags = VALID,
 		.ID = id,
 		.Range = block
@@ -142,16 +133,16 @@ DomainInfo NextDomainInfo( MachineInfo* self ) {
 CoreInfo NextCoreInfo( MachineInfo* self ) {
 	if( self->CurCore >= CoreCount(self) ) return (CoreInfo){0};
 	SRAT* srat = self->SRAT;
-
+	
 	if( srat == NULL ) {
 		self->CurCore++;
 		return (CoreInfo){ .ID = 0, .Domain = 0, .Flags = VALID };
 	}
 
-	CPUAffinity* cur = NextACPIEntry( self->SRAT, sizeof(SRAT), NULL, SRAT_CPU, CoreWithID, &self->CurCore );
+	CPUAffinity* cur = NextACPIEntry( self->SRAT, sizeof(SRAT), NULL, SRAT_CPU, CoreByID, &self->CurCore );
 	self->CurCore++;
 	return (CoreInfo){
-		.Domain = cur->Domain,
+		.Domain = CPUDomain(cur),
 		.Flags = VALID,
 		.ID = cur->ID
 	};

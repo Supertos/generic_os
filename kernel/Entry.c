@@ -22,11 +22,14 @@
 #include "Logo/Loading.h"
 #include "Logo/Logo.h"
 
+#include "Domain/Core.h"
+
+#include "x86-64/PageWalker.h"
 
 static inline usize MaxPhysicalAddress( RootTable* root ) {
     usize out = 0;
     for( usize i = 0; i < root->MemMapCount; i++ ) {
-		if( !MemoryValid(root->MemoryMap[i].Range) ) continue;
+		if( !MemoryValid(root->MemoryMap[i].Range) || !(root->MemoryMap[i].Type & MEMMAP_AVALIABLE) ) continue;
         out = max(out, root->MemoryMap[i].Range.End);
 	}
     return out;
@@ -77,12 +80,14 @@ static void InitializeBootCore( RootTable* root ) {
 
 		LatencyOfDomain( &info, *DomainInfoPtr(domainList[i]), latencyList );
 		LinkDomain( domainList[i], domainList, latencyList, domainCount );
-	}
+	} 
 
 	Core* core = NULL;
 	while( (core = ResideCore(root, &info, domainList, maxPhysAddr)) != NULL )
 		if( ThisID() == CoreSMPID(core) )
 			ClaimCore(core);
+
+	VSpaceEnter(ThisCore()->KernelSpace, 0, false);
 
 	kprintf("[CORE] Cores successfuly resided. Begining test.\n");
 	u64 a = 0, b = 0;
@@ -119,6 +124,7 @@ static void InitializeBootCore( RootTable* root ) {
 
 	kprintf("Finished tests.\n");
 	kprintf("FrameAllocator benchmark: %d ticks/allocation (rdtscp) average over %d allocations\n", (b - a) / allocs, allocs);
+	kprintf("Framebuffer located at: %p\n", root->Video.Buffer );
 
 	ToDomains(src, mDomains);
 	ToDomains(src, mLatency);
