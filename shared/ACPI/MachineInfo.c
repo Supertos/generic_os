@@ -86,13 +86,13 @@ CoreID CoreCount( MachineInfo* self ) {
 	if( srat == NULL ) return 1;
 
 	if( self->Cores == 0 )
-		self->Cores = ACPIEntryCount( self->SRAT, sizeof(SRAT), SRAT_CPU, CoreByID, NULL );
+		self->Cores = ACPIEntryCount( self->SRAT, sizeof(SRAT), SRAT_CPU, NULL, NULL );
 	
 	return self->Cores;
 }
 
 
-void DomainLatency( MachineInfo* self, DomainInfo info, u8 out[] ) {
+void LatencyOfDomain( MachineInfo* self, DomainInfo info, u8 out[] ) {
 	for( usize i = 0; i < DomainCount(self); i++ )
 		if( self->SLIT != NULL )
 			out[i] = Latency(self, info.ID)[i];
